@@ -1,6 +1,26 @@
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
+const FONTSET_START: usize = 0x000;
+const FONTSET: [u8; 0x50] = [
+    0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
+    0x20, 0x60, 0x20, 0x20, 0x70, // 1
+    0xF0, 0x10, 0xF0, 0x80, 0xF0, // 2
+    0xF0, 0x10, 0xF0, 0x10, 0xF0, // 3
+    0x90, 0x90, 0xF0, 0x10, 0x10, // 4
+    0xF0, 0x80, 0xF0, 0x10, 0xF0, // 5
+    0xF0, 0x80, 0xF0, 0x90, 0xF0, // 6
+    0xF0, 0x10, 0x20, 0x40, 0x40, // 7
+    0xF0, 0x90, 0xF0, 0x90, 0xF0, // 8
+    0xF0, 0x90, 0xF0, 0x10, 0xF0, // 9
+    0xF0, 0x90, 0xF0, 0x90, 0x90, // A
+    0xE0, 0x90, 0xE0, 0x90, 0xE0, // B
+    0xF0, 0x80, 0x80, 0x80, 0xF0, // C
+    0xE0, 0x90, 0x90, 0x90, 0xE0, // D
+    0xF0, 0x80, 0xF0, 0x80, 0xF0, // E
+    0xF0, 0x80, 0xF0, 0x80, 0x80, // F
+];
+
 struct Parser {
     opcode: u16,
 }
@@ -47,7 +67,6 @@ impl Parser {
 }
 
 
-const CYCLES_PER_FRAME: isize = 16666; // in microseconds
 pub struct Chip8 {
     mem: [u8; 4096],
     v: [u8; 16],
@@ -55,41 +74,60 @@ pub struct Chip8 {
     pc: usize,
     sp: usize, // point to the next empty slot
     stack: [u16; 16],
+    framebuffer: [[bool; 64]; 32],
+    need_refresh: bool,
     rng: StdRng,
     dt: u8,    // delay timer
     st: u8,    // sound timer
-    cycles: isize,
-    // display: Box<dyn Display>,
-    // input: Box<dyn Input>,
 }
 
 impl Chip8 {
     pub fn new() -> Self {
-        Chip8 {
-            mem: [0; 4096],
+        let mut mem = [0; 4096];
+        mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
+        Self {
+            mem: mem,
             v: [0; 16],
             i: 0,
             pc: 0x200,
             sp: 0,
             stack: [0; 16],
+            framebuffer: [[false; 64]; 32],
+            need_refresh: false,
             rng: StdRng::from_entropy(),
             dt: 0,
             st: 0,
-            cycles: CYCLES_PER_FRAME,
         }
     }
+    
+    // pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
+    //     let mut mem = [0; 4096];
+    //     mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
+    //     Self {
+    //         mem: mem,
+    //         v: [0; 16],
+    //         i: 0,
+    //         pc: 0x200,
+    //         sp: 0,
+    //         stack: [0; 16],
+    //         framebuffer: [[false; 64]; 32],
+    //         need_refresh: false,
+    //         rng: StdRng::from_entropy(),
+    //         dt: 0,
+    //         st: 0,
+    //         display: display,
+    //     }
+    // }
 
     #[allow(deprecated)]
     fn sys(&mut self, _addr: u16) {}
 
     fn cls(&mut self) {
-        self.cycles -= 109;
-        todo!("CLS unimplemented!");
+        self.need_refresh = true;
+        self.framebuffer.fill([false; 64]);
     }
 
     fn ret(&mut self) {
-        self.cycles -= 105;
-
         if self.sp == 0 {
             panic!("stack underflow!");
         }
@@ -98,17 +136,14 @@ impl Chip8 {
     }
 
     fn jp(&mut self, addr: usize) {
-        self.cycles -= 105;
         self.pc = addr;
     }
 
     fn jp_v0_addr(&mut self, addr: usize) {
-        self.cycles -= 105;
         self.pc = self.v[0x0] as usize + addr
     }
 
     fn call(&mut self, addr: usize) {
-        self.cycles -= 105;
 
         if self.sp >= self.stack.len() {
             panic!("stack overflow!");
@@ -119,154 +154,154 @@ impl Chip8 {
     }
 
     fn se_vx_byte(&mut self, i: usize, imm: u8) {
-        self.cycles -= 61;
         if self.v[i] == imm {
             self.pc += 2
         }
     }
 
     fn se_vx_vy(&mut self, i: usize, j: usize) {
-        self.cycles -= 61;
         if self.v[i] == self.v[j] {
             self.pc += 2
         }
     }
 
     fn sne_vx_byte(&mut self, i: usize, imm: u8) {
-        self.cycles -= 61;
         if self.v[i] != imm {
             self.pc += 2
         }
     }
 
     fn sne_vx_vy(&mut self, i: usize, j: usize) {
-        self.cycles -= 61;
         if self.v[i] != self.v[j] {
             self.pc += 2
         }
     }
 
     fn ld_vx_byte(&mut self, i: usize, imm: u8) {
-        self.cycles -= 27;  
         self.v[i] = imm;
     }
 
     fn ld_vx_vy(&mut self, i: usize, j: usize) {
-        self.cycles -= 27;
         self.v[i] = self.v[j]
     }
 
     fn ld_i_addr(&mut self, addr: u16) {
-        self.cycles -= 55;
         self.i = addr
     }
 
     fn add_vx_byte(&mut self, i: usize, imm: u8) {
-        self.cycles -= 45;
         self.v[i] = self.v[i].wrapping_add(imm)
     }
 
     fn add_vx_vy(&mut self, i: usize, j: usize) {
-        self.cycles -= 45;
         let (res,  carry) = self.v[i].overflowing_add(self.v[j]);
         self.v[i] = res;
         self.v[0xF] = carry as u8;
     }
 
     fn or(&mut self, i: usize, j: usize) {
-        self.cycles -= 200;
         self.v[i] |= self.v[j]
     }
 
     fn and(&mut self, i: usize, j: usize) {
-        self.cycles -= 200;
         self.v[i] &= self.v[j]
     }
 
     fn xor(&mut self, i: usize, j: usize) {
-        self.cycles -= 200;
         self.v[i] ^= self.v[j]
     }
 
     fn sub(&mut self, i: usize, j: usize) {
-        self.cycles -= 200;
         let (res, borrow) = self.v[i].overflowing_sub(self.v[j]);
         self.v[0xF] = (!borrow) as u8;
         self.v[i] = res;
     }
 
     fn subn(&mut self, i: usize, j: usize) {
-        self.cycles -= 200;
         let (res, borrow) = self.v[j].overflowing_sub(self.v[i]);
         self.v[0xF] = (!borrow) as u8;
         self.v[i] = res;
     }
 
     fn shr(&mut self, i: usize) {
-        self.cycles -= 200;
         self.v[0xF] = self.v[i] & 1;
         self.v[i] >>= 1;
     }
 
     fn shl(&mut self, i: usize) {
-        self.cycles -= 200;
         self.v[0xF] = self.v[i] >> 7;
         self.v[i] <<= 1;
     }
 
     fn rnd(&mut self, i: usize, imm: u8) {
-        self.cycles -= 164;
         let rnd_byte: u8 = self.rng.gen();
         self.v[i] = rnd_byte & imm;
     }
 
     fn drw(&mut self, i: usize, j: usize, n: usize) {
-        self.cycles -= 450;
-        todo!("DRW unimplemented!")
+        self.need_refresh = true;
+
+        let x = (self.v[i] as usize) % 64;  // X坐标（列）
+        let y = (self.v[j] as usize) % 32;  // Y坐标（行）
+        
+        self.v[0xF] = 0;  // 初始化VF为0
+        
+        // 读取n字节的精灵数据
+        for row in 0..n {
+            let sprite_byte = self.mem[self.i as usize + row];
+            let screen_y = (y + row) % 32;  // 当前行的Y坐标
+            
+            // 处理每字节的8个像素（从高位到低位）
+            for col in 0..8 {
+                let sprite_pixel = (sprite_byte >> (7 - col)) & 1;
+                let screen_x = (x + col) % 64;  // 当前列的X坐标
+                
+                // 只在精灵像素为1时处理
+                if sprite_pixel == 1 {
+                    // 检查碰撞：如果屏幕上已有像素，XOR会擦除它
+                    if self.framebuffer[screen_y][screen_x] {
+                        self.v[0xF] = 1;
+                    }
+                    // XOR操作：翻转像素
+                    self.framebuffer[screen_y][screen_x] ^= true;
+                }
+            }
+        }
     }
 
     fn skp(&mut self, i: usize) {
-        self.cycles -= 61;
         todo!("SKP unimplemented!")
     }
 
     fn sknp(&mut self, i: usize) {
-        self.cycles -= 61;
         todo!("SKNP unimplemented!")
     }
 
     fn ld_vx_dt(&mut self, i: usize) {
-        self.cycles -= 45;
         self.v[i] = self.dt;
     }
 
     fn ld_vx_k(&mut self, i: usize) {
-        self.cycles -= 50;
         todo!("LD VX,K unimplemented!");
     }
 
     fn ld_dt_vx(&mut self, i: usize) {
-        self.cycles -= 45;
         self.dt = self.v[i];
     }
 
     fn ld_st_vx(&mut self, i: usize) {
-        self.cycles -= 45;
         self.st = self.v[i];
     }
 
     fn add_i_vx(&mut self, i: usize) {
-        self.cycles -= 86;
         self.i += self.v[i] as u16;
     }
 
     fn ld_f_vx(&mut self, i: usize) {
-        self.cycles -= 91;
-        todo!("LD F,VX unimplemented!");
+        self.i = FONTSET_START as u16 + ((self.v[i] as u16) & 0x0F) * 5;
     }
 
     fn ld_b_vx(&mut self, i: usize) {
-        self.cycles -= 180;
         let value = self.v[i];
         self.mem[self.i as usize] = value / 100;
         self.mem[self.i as usize + 1] = (value % 100) / 10;
@@ -274,14 +309,12 @@ impl Chip8 {
     }
 
     fn ld_ii_vx(&mut self, x: usize) {
-        self.cycles -= 200 + (x as isize) * 20;
         for offset in 0..=x {
             self.mem[self.i as usize + offset] = self.v[offset];
         }
     }
     
     fn ld_vx_ii(&mut self, x: usize) {
-        self.cycles -= 200 + (x as isize) * 20;
         for idx in 0..=x {
             self.v[idx] = self.mem[self.i as usize + idx];
         }
@@ -383,12 +416,28 @@ impl Chip8 {
             _ => panic!("unspecified opcode {opcode}!"),
         }
     }
+
+    // fn refresh(&mut self) {
+    //     self.display.refresh(&self.framebuffer);
+    // }
+
+    // pub fn run_frame(&mut self) {
+    //         self.step();
+    //     }
+    //     if self.need_refresh {
+    //         self.refresh();
+    //         self.need_refresh = false;
+    //     }
+    // }
     
-    pub fn run_frame(&mut self) {
-        self.cycles = CYCLES_PER_FRAME;
-        while self.cycles > 0 {
-            self.step();
+    pub fn load_rom(&mut self, path: &str) {
+        let rom = std::fs::read(path).expect("failed to read ROM at {path}");
+        
+        const ROM_START: usize = 0x200;
+        if ROM_START + rom.len() > self.mem.len() {
+            panic!("ROM size exceeds memory capacity!");
         }
+        self.mem[ROM_START..ROM_START + rom.len()].copy_from_slice(&rom);
     }
 }
 
@@ -720,5 +769,183 @@ mod tests {
         let mut c = Chip8::new();
         c.rnd(1, 0x0F);
         assert!(c.v[1] <= 0x0F);
+    }
+
+    #[test]
+    fn test_drw_simple_draw() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;  // X坐标
+        c.v[1] = 0;  // Y坐标
+        
+        // 设置精灵：一行8个像素全亮
+        c.i = 0x300;
+        c.mem[0x300] = 0xFF;
+        
+        c.drw(0, 1, 1);
+        
+        // 第0行的8个像素应该全为true
+        for col in 0..8 {
+            assert!(c.framebuffer[0][col], "Pixel at [0][{}] should be lit", col);
+        }
+        // VF应为0（无碰撞）
+        assert_eq!(c.v[0xF], 0);
+        assert!(c.need_refresh);
+    }
+
+    #[test]
+    fn test_drw_collision_detection() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;
+        c.v[1] = 0;
+        
+        // 第一次绘制
+        c.i = 0x300;
+        c.mem[0x300] = 0x80;  // 10000000
+        c.drw(0, 1, 1);
+        
+        assert_eq!(c.v[0xF], 0, "First draw should have no collision");
+        assert!(c.framebuffer[0][0], "Pixel [0][0] should be lit");
+        
+        // 第二次绘制相同的精灵（XOR会擦除）
+        c.drw(0, 1, 1);
+        
+        assert_eq!(c.v[0xF], 1, "Second draw should detect collision");
+        assert!(!c.framebuffer[0][0], "Pixel [0][0] should be erased");
+    }
+
+    #[test]
+    fn test_drw_multi_row() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;
+        c.v[1] = 0;
+        
+        // 绘制2行精灵
+        c.i = 0x300;
+        c.mem[0x300] = 0xFF;  // 行0：11111111
+        c.mem[0x301] = 0xF0;  // 行1：11110000
+        
+        c.drw(0, 1, 2);
+        
+        // 检查行0
+        for col in 0..8 {
+            assert!(c.framebuffer[0][col]);
+        }
+        
+        // 检查行1
+        for col in 0..4 {
+            assert!(c.framebuffer[1][col]);
+        }
+        for col in 4..8 {
+            assert!(!c.framebuffer[1][col]);
+        }
+        
+        assert_eq!(c.v[0xF], 0);
+    }
+
+    #[test]
+    fn test_drw_bit_pattern() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;
+        c.v[1] = 0;
+        
+        // 交替模式：10101010
+        c.i = 0x300;
+        c.mem[0x300] = 0xAA;
+        
+        c.drw(0, 1, 1);
+        
+        // 偶数列(0,2,4,6)应该亮，奇数列(1,3,5,7)应该灭
+        for col in 0..8 {
+            let expected = (col % 2) == 0;
+            assert_eq!(c.framebuffer[0][col], expected,
+                "Column {} should be {}", col, expected);
+        }
+    }
+
+    #[test]
+    fn test_drw_x_wrap() {
+        let mut c = Chip8::new();
+        c.v[0] = 62;  // X接近右边界（64-2）
+        c.v[1] = 0;
+        
+        c.i = 0x300;
+        c.mem[0x300] = 0xFF;  // 8个像素
+        
+        c.drw(0, 1, 1);
+        
+        // X=62,63应该亮，然后环绕到X=0,1应该亮
+        assert!(c.framebuffer[0][62]);
+        assert!(c.framebuffer[0][63]);
+        assert!(c.framebuffer[0][0]);
+        assert!(c.framebuffer[0][1]);
+    }
+
+    #[test]
+    fn test_drw_y_wrap() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;
+        c.v[1] = 31;  // Y在最后一行
+        
+        c.i = 0x300;
+        c.mem[0x300] = 0xFF;  // 第0行
+        c.mem[0x301] = 0xFF;  // 第1行
+        
+        c.drw(0, 1, 2);
+        
+        // 第一行应该在y=31，第二行应该在y=0（环绕）
+        for col in 0..8 {
+            assert!(c.framebuffer[31][col]);
+            assert!(c.framebuffer[0][col]);
+        }
+    }
+
+    #[test]
+    fn test_drw_offset_position() {
+        let mut c = Chip8::new();
+        c.v[0] = 10;  // X = 10
+        c.v[1] = 5;   // Y = 5
+        
+        c.i = 0x300;
+        c.mem[0x300] = 0x80;  // 10000000 - 只有第一个像素
+        
+        c.drw(0, 1, 1);
+        
+        // 只有[5][10]应该亮
+        for y in 0..32 {
+            for x in 0..64 {
+                if y == 5 && x == 10 {
+                    assert!(c.framebuffer[y][x]);
+                } else {
+                    assert!(!c.framebuffer[y][x], "Unexpected pixel at [{}][{}]", y, x);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_drw_partial_collision() {
+        let mut c = Chip8::new();
+        c.v[0] = 0;
+        c.v[1] = 0;
+        
+        // 先绘制第一个图案
+        c.i = 0x300;
+        c.mem[0x300] = 0xF0;  // 11110000
+        c.drw(0, 1, 1);
+        assert_eq!(c.v[0xF], 0);
+        
+        // 绘制重叠的图案
+        c.mem[0x300] = 0x0F;  // 00001111（与前一个部分重叠）
+        c.drw(0, 1, 1);
+        
+        // VF应该为0（只有不重叠的像素被点亮）
+        assert_eq!(c.v[0xF], 0);
+        
+        // 绘制完全重叠的图案
+        c.mem[0x300] = 0xF0;  // 11110000（与第一个相同）
+        c.drw(0, 1, 1);
+        
+        // VF应该为1（前4个像素被擦除）
+        assert_eq!(c.v[0xF], 1);
     }
 }
