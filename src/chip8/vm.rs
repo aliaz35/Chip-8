@@ -46,6 +46,8 @@ impl Parser {
     }
 }
 
+
+const CYCLES_PER_FRAME: isize = 16666; // in microseconds
 pub struct Chip8 {
     mem: [u8; 4096],
     v: [u8; 16],
@@ -56,6 +58,7 @@ pub struct Chip8 {
     rng: StdRng,
     dt: u8,    // delay timer
     st: u8,    // sound timer
+    cycles: isize,
     // display: Box<dyn Display>,
     // input: Box<dyn Input>,
 }
@@ -72,6 +75,7 @@ impl Chip8 {
             rng: StdRng::from_entropy(),
             dt: 0,
             st: 0,
+            cycles: CYCLES_PER_FRAME,
         }
     }
 
@@ -79,10 +83,13 @@ impl Chip8 {
     fn sys(&mut self, _addr: u16) {}
 
     fn cls(&mut self) {
+        self.cycles -= 109;
         todo!("CLS unimplemented!");
     }
 
     fn ret(&mut self) {
+        self.cycles -= 105;
+
         if self.sp == 0 {
             panic!("stack underflow!");
         }
@@ -91,14 +98,18 @@ impl Chip8 {
     }
 
     fn jp(&mut self, addr: usize) {
+        self.cycles -= 105;
         self.pc = addr;
     }
 
     fn jp_v0_addr(&mut self, addr: usize) {
+        self.cycles -= 105;
         self.pc = self.v[0x0] as usize + addr
     }
 
     fn call(&mut self, addr: usize) {
+        self.cycles -= 105;
+
         if self.sp >= self.stack.len() {
             panic!("stack overflow!");
         }
@@ -108,127 +119,154 @@ impl Chip8 {
     }
 
     fn se_vx_byte(&mut self, i: usize, imm: u8) {
+        self.cycles -= 61;
         if self.v[i] == imm {
             self.pc += 2
         }
     }
 
     fn se_vx_vy(&mut self, i: usize, j: usize) {
+        self.cycles -= 61;
         if self.v[i] == self.v[j] {
             self.pc += 2
         }
     }
 
     fn sne_vx_byte(&mut self, i: usize, imm: u8) {
+        self.cycles -= 61;
         if self.v[i] != imm {
             self.pc += 2
         }
     }
 
     fn sne_vx_vy(&mut self, i: usize, j: usize) {
+        self.cycles -= 61;
         if self.v[i] != self.v[j] {
             self.pc += 2
         }
     }
 
     fn ld_vx_byte(&mut self, i: usize, imm: u8) {
+        self.cycles -= 27;  
         self.v[i] = imm;
     }
 
     fn ld_vx_vy(&mut self, i: usize, j: usize) {
+        self.cycles -= 27;
         self.v[i] = self.v[j]
     }
 
     fn ld_i_addr(&mut self, addr: u16) {
+        self.cycles -= 55;
         self.i = addr
     }
 
     fn add_vx_byte(&mut self, i: usize, imm: u8) {
+        self.cycles -= 45;
         self.v[i] = self.v[i].wrapping_add(imm)
     }
 
     fn add_vx_vy(&mut self, i: usize, j: usize) {
+        self.cycles -= 45;
         let (res,  carry) = self.v[i].overflowing_add(self.v[j]);
         self.v[i] = res;
         self.v[0xF] = carry as u8;
     }
 
     fn or(&mut self, i: usize, j: usize) {
+        self.cycles -= 200;
         self.v[i] |= self.v[j]
     }
 
     fn and(&mut self, i: usize, j: usize) {
+        self.cycles -= 200;
         self.v[i] &= self.v[j]
     }
 
     fn xor(&mut self, i: usize, j: usize) {
+        self.cycles -= 200;
         self.v[i] ^= self.v[j]
     }
 
     fn sub(&mut self, i: usize, j: usize) {
+        self.cycles -= 200;
         let (res, borrow) = self.v[i].overflowing_sub(self.v[j]);
         self.v[0xF] = (!borrow) as u8;
         self.v[i] = res;
     }
 
     fn subn(&mut self, i: usize, j: usize) {
+        self.cycles -= 200;
         let (res, borrow) = self.v[j].overflowing_sub(self.v[i]);
         self.v[0xF] = (!borrow) as u8;
         self.v[i] = res;
     }
 
     fn shr(&mut self, i: usize) {
+        self.cycles -= 200;
         self.v[0xF] = self.v[i] & 1;
         self.v[i] >>= 1;
     }
 
     fn shl(&mut self, i: usize) {
+        self.cycles -= 200;
         self.v[0xF] = self.v[i] >> 7;
         self.v[i] <<= 1;
     }
 
     fn rnd(&mut self, i: usize, imm: u8) {
+        self.cycles -= 164;
         let rnd_byte: u8 = self.rng.gen();
         self.v[i] = rnd_byte & imm;
     }
 
     fn drw(&mut self, i: usize, j: usize, n: usize) {
+        self.cycles -= 450;
         todo!("DRW unimplemented!")
     }
 
     fn skp(&mut self, i: usize) {
+        self.cycles -= 61;
         todo!("SKP unimplemented!")
     }
 
     fn sknp(&mut self, i: usize) {
+        self.cycles -= 61;
         todo!("SKNP unimplemented!")
     }
 
     fn ld_vx_dt(&mut self, i: usize) {
+        self.cycles -= 45;
         self.v[i] = self.dt;
     }
 
     fn ld_vx_k(&mut self, i: usize) {
+        self.cycles -= 50;
         todo!("LD VX,K unimplemented!");
     }
 
     fn ld_dt_vx(&mut self, i: usize) {
+        self.cycles -= 45;
         self.dt = self.v[i];
     }
 
     fn ld_st_vx(&mut self, i: usize) {
+        self.cycles -= 45;
         self.st = self.v[i];
     }
 
     fn add_i_vx(&mut self, i: usize) {
+        self.cycles -= 86;
         self.i += self.v[i] as u16;
     }
 
     fn ld_f_vx(&mut self, i: usize) {
+        self.cycles -= 91;
         todo!("LD F,VX unimplemented!");
     }
 
     fn ld_b_vx(&mut self, i: usize) {
+        self.cycles -= 180;
         let value = self.v[i];
         self.mem[self.i as usize] = value / 100;
         self.mem[self.i as usize + 1] = (value % 100) / 10;
@@ -236,12 +274,14 @@ impl Chip8 {
     }
 
     fn ld_ii_vx(&mut self, x: usize) {
+        self.cycles -= 200 + (x as isize) * 20;
         for offset in 0..=x {
             self.mem[self.i as usize + offset] = self.v[offset];
         }
     }
     
     fn ld_vx_ii(&mut self, x: usize) {
+        self.cycles -= 200 + (x as isize) * 20;
         for idx in 0..=x {
             self.v[idx] = self.mem[self.i as usize + idx];
         }
@@ -341,6 +381,13 @@ impl Chip8 {
             }
 
             _ => panic!("unspecified opcode {opcode}!"),
+        }
+    }
+    
+    pub fn run_frame(&mut self) {
+        self.cycles = CYCLES_PER_FRAME;
+        while self.cycles > 0 {
+            self.step();
         }
     }
 }
