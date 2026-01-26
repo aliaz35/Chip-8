@@ -1,3 +1,4 @@
+use super::display::{Chip8Display, NullDisplay};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
@@ -81,12 +82,17 @@ pub struct Chip8 {
     dt: u8,    // delay timer
     st: u8,    // sound timer
     cycles: isize,
+    display: Box<dyn Chip8Display>,
     // display: Box<dyn Display>,
     // input: Box<dyn Input>,
 }
 
 impl Chip8 {
     pub fn new() -> Self {
+        Self::with_display(Box::new(NullDisplay))
+    }
+
+    pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
         let mut mem = [0; 4096];
         mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
         Self {
@@ -102,9 +108,9 @@ impl Chip8 {
             dt: 0,
             st: 0,
             cycles: CYCLES_PER_FRAME,
+            display: display,
         }
     }
-
     #[allow(deprecated)]
     fn sys(&mut self, _addr: u16) {}
 
@@ -436,11 +442,19 @@ impl Chip8 {
             _ => panic!("unspecified opcode {opcode}!"),
         }
     }
-    
+
+    fn refresh(&self) {
+        self.display.refresh(&self.framebuffer);
+    }
+
     pub fn run_frame(&mut self) {
         self.cycles = CYCLES_PER_FRAME;
         while self.cycles > 0 {
             self.step();
+        }
+        if self.need_refresh {
+            self.refresh();
+            self.need_refresh = false;
         }
     }
 }
