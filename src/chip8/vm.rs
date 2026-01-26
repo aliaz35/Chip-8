@@ -1,4 +1,5 @@
 use super::display::{Chip8Display, NullDisplay};
+use super::minifb::MinifbDisplay;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
@@ -90,6 +91,10 @@ pub struct Chip8 {
 impl Chip8 {
     pub fn new() -> Self {
         Self::with_display(Box::new(NullDisplay))
+    }
+    
+    pub fn with_minifb() -> Self {
+        Self::with_display(Box::new(MinifbDisplay))
     }
 
     pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
