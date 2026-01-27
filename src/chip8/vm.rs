@@ -1,5 +1,8 @@
-use super::display::{Chip8Display, NullDisplay};
-use super::minifb::MinifbDisplay;
+use super::display::{
+    Chip8Display,
+    null_display::NullDisplay,
+    minifb_display::MinifbDisplay
+};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
@@ -90,11 +93,11 @@ pub struct Chip8 {
 
 impl Chip8 {
     pub fn new() -> Self {
-        Self::with_display(Box::new(NullDisplay))
+        Self::with_display(Box::new(NullDisplay::new()))
     }
     
-    pub fn with_minifb() -> Self {
-        Self::with_display(Box::new(MinifbDisplay))
+    pub fn with_minifb(scale: usize) -> Self {
+        Self::with_display(Box::new(MinifbDisplay::new(scale)))
     }
 
     pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
@@ -448,7 +451,7 @@ impl Chip8 {
         }
     }
 
-    fn refresh(&self) {
+    fn refresh(&mut self) {
         self.display.refresh(&self.framebuffer);
     }
 
