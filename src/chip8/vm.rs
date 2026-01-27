@@ -1,12 +1,7 @@
-use super::display::{
-    Chip8Display,
-    null_display::NullDisplay,
-    minifb_display::MinifbDisplay
-};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
-const CYCLES_PER_FRAME: isize = 16666; // in microseconds
+const CYCLES_PER_FRAME: isize = 500; // in microseconds
 const FONTSET_START: usize = 0x000;
 const FONTSET: [u8; 0x50] = [
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -86,21 +81,12 @@ pub struct Chip8 {
     dt: u8,    // delay timer
     st: u8,    // sound timer
     cycles: isize,
-    display: Box<dyn Chip8Display>,
     // display: Box<dyn Display>,
     // input: Box<dyn Input>,
 }
 
 impl Chip8 {
     pub fn new() -> Self {
-        Self::with_display(Box::new(NullDisplay::new()))
-    }
-    
-    pub fn with_minifb(scale: usize) -> Self {
-        Self::with_display(Box::new(MinifbDisplay::new(scale)))
-    }
-
-    pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
         let mut mem = [0; 4096];
         mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
         Self {
@@ -116,9 +102,29 @@ impl Chip8 {
             dt: 0,
             st: 0,
             cycles: CYCLES_PER_FRAME,
-            display: display,
         }
     }
+    
+    // pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
+    //     let mut mem = [0; 4096];
+    //     mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
+    //     Self {
+    //         mem: mem,
+    //         v: [0; 16],
+    //         i: 0,
+    //         pc: 0x200,
+    //         sp: 0,
+    //         stack: [0; 16],
+    //         framebuffer: [[false; 64]; 32],
+    //         need_refresh: false,
+    //         rng: StdRng::from_entropy(),
+    //         dt: 0,
+    //         st: 0,
+    //         cycles: CYCLES_PER_FRAME,
+    //         display: display,
+    //     }
+    // }
+
     #[allow(deprecated)]
     fn sys(&mut self, _addr: u16) {}
 
@@ -451,19 +457,29 @@ impl Chip8 {
         }
     }
 
-    fn refresh(&mut self) {
-        self.display.refresh(&self.framebuffer);
-    }
+    // fn refresh(&mut self) {
+    //     self.display.refresh(&self.framebuffer);
+    // }
 
-    pub fn run_frame(&mut self) {
-        self.cycles = CYCLES_PER_FRAME;
-        while self.cycles > 0 {
-            self.step();
+    // pub fn run_frame(&mut self) {
+    //     self.cycles = CYCLES_PER_FRAME;
+    //     while self.cycles > 0 {
+    //         self.step();
+    //     }
+    //     if self.need_refresh {
+    //         self.refresh();
+    //         self.need_refresh = false;
+    //     }
+    // }
+    
+    pub fn load_rom(&mut self, path: &str) {
+        let rom = std::fs::read(path).expect("failed to read ROM at {path}");
+        
+        const ROM_START: usize = 0x200;
+        if ROM_START + rom.len() > self.mem.len() {
+            panic!("ROM size exceeds memory capacity!");
         }
-        if self.need_refresh {
-            self.refresh();
-            self.need_refresh = false;
-        }
+        self.mem[ROM_START..ROM_START + rom.len()].copy_from_slice(&rom);
     }
 }
 

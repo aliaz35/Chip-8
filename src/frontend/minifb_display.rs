@@ -50,7 +50,7 @@ impl MinifbDisplay {
     
     pub fn present(&mut self) {
         self.window
-            .update_with_buffer(&self.fb, self.width, self.scale * 32)
+            .update_with_buffer(&self.fb, self.width, self.height)
             .expect("failed to present window with minifb frontend");
     }
     
