@@ -1,5 +1,7 @@
 use super::Chip8Display;
 use minifb::{Window, WindowOptions};
+use std::time::Duration;
+
 pub struct MinifbDisplay {
     window: Window,
     scale: usize,
@@ -16,7 +18,7 @@ impl MinifbDisplay {
     pub fn new(scale: usize) -> Self {
         let width = 64 * scale;
         let height = 32 * scale;
-        let window = Window::new(
+        let mut window = Window::new(
             "CHIP-8",
             width,
             height,
@@ -25,6 +27,9 @@ impl MinifbDisplay {
                 ..WindowOptions::default()
             },
         ).expect("failed to create window with minifb frontend");
+
+        window.set_target_fps(60);
+
         Self {
             window,
             scale,
@@ -32,6 +37,10 @@ impl MinifbDisplay {
             width,
             height,
         }
+    }
+    
+    pub fn is_open(&self) -> bool {
+        self.window.is_open()
     }
     
     fn scale_from_fb(&mut self, framebuffer: &[[bool; 64]; 32]) {
@@ -52,6 +61,7 @@ impl MinifbDisplay {
         self.window
             .update_with_buffer(&self.fb, self.width, self.height)
             .expect("failed to present window with minifb frontend");
+        self.window.update();
     }
     
 }
