@@ -1,8 +1,7 @@
 use super::Chip8Adapter;
 use minifb::{Window, WindowOptions};
-use std::time::Duration;
 
-pub struct MinifbDisplay {
+pub struct MinifbAdapter {
     window: Window,
     scale: usize,
     fb: Vec<u32>,
@@ -14,7 +13,7 @@ const WHITE: u32 = 0xFFFFFFFF; // White
 const BLACK: u32 = 0x00000000; // Black
 
 
-impl MinifbDisplay {
+impl MinifbAdapter {
     pub fn new(scale: usize) -> Self {
         let width = 64 * scale;
         let height = 32 * scale;
@@ -66,7 +65,7 @@ impl MinifbDisplay {
     
 }
 
-impl Chip8Adapter for MinifbDisplay {
+impl Chip8Adapter for MinifbAdapter {
     fn refresh(&mut self, framebuffer: &[[bool; 64]; 32]) {
         self.scale_from_fb(framebuffer);
         self.present();
@@ -79,7 +78,7 @@ mod tests {
 
     /// 创建用于测试的MinifbDisplay实例
     /// 如果窗口创建失败，会跳过测试
-    fn try_create_test_display(scale: usize) -> Option<MinifbDisplay> {
+    fn try_create_test_display(scale: usize) -> Option<MinifbAdapter> {
         let width = 64 * scale;
         let height = 32 * scale;
         
@@ -93,7 +92,7 @@ mod tests {
             },
         ).ok()?;
         
-        Some(MinifbDisplay {
+        Some(MinifbAdapter {
             window,
             scale,
             fb: vec![0; width * height],
@@ -308,7 +307,7 @@ mod tests {
     #[ignore] // 需要图形显示环境
     fn test_minifb_display_new() {
         if let Ok(display) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            MinifbDisplay::new(2)
+            MinifbAdapter::new(2)
         })) {
             assert_eq!(display.scale, 2);
             assert_eq!(display.width, 128);
