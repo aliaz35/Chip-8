@@ -1,4 +1,4 @@
-use super::Chip8Display;
+use super::Chip8Adapter;
 use minifb::{Window, WindowOptions};
 use std::time::Duration;
 
@@ -66,7 +66,7 @@ impl MinifbDisplay {
     
 }
 
-impl Chip8Display for MinifbDisplay {
+impl Chip8Adapter for MinifbDisplay {
     fn refresh(&mut self, framebuffer: &[[bool; 64]; 32]) {
         self.scale_from_fb(framebuffer);
         self.present();
