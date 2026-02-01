@@ -268,19 +268,29 @@ impl Chip8VM {
     }
 
     fn skp(&mut self, i: usize) {
-        todo!("SKP unimplemented!")
+        if self.keybuffer[self.v[i] as usize] {
+            self.pc += 2
+        }
     }
 
     fn sknp(&mut self, i: usize) {
-        todo!("SKNP unimplemented!")
+        if !self.keybuffer[self.v[i] as usize] {
+            self.pc += 2
+        }
     }
 
     fn ld_vx_dt(&mut self, i: usize) {
         self.v[i] = self.dt;
     }
 
-    fn ld_vx_k(&mut self, i: usize) {
-        todo!("LD VX,K unimplemented!");
+    fn ld_vx_k(&mut self, x: usize) {
+        for (i, &is_pressed) in self.keybuffer.iter().enumerate() {
+            if is_pressed {
+                self.v[x] = i as u8;
+                return;
+            }
+        }
+        self.pc -= 2;
     }
 
     fn ld_dt_vx(&mut self, i: usize) {
