@@ -66,8 +66,7 @@ impl Parser {
     }
 }
 
-
-pub struct Chip8 {
+pub struct Chip8VM {
     mem: [u8; 4096],
     v: [u8; 16],
     i: u16,
@@ -77,11 +76,11 @@ pub struct Chip8 {
     framebuffer: [[bool; 64]; 32],
     need_refresh: bool,
     rng: StdRng,
-    dt: u8,    // delay timer
-    st: u8,    // sound timer
+    dt: u8, // delay timer
+    st: u8, // sound timer
 }
 
-impl Chip8 {
+impl Chip8VM {
     pub fn new() -> Self {
         let mut mem = [0; 4096];
         mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
@@ -99,7 +98,7 @@ impl Chip8 {
             st: 0,
         }
     }
-    
+
     // pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
     //     let mut mem = [0; 4096];
     //     mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
@@ -144,7 +143,6 @@ impl Chip8 {
     }
 
     fn call(&mut self, addr: usize) {
-
         if self.sp >= self.stack.len() {
             panic!("stack overflow!");
         }
@@ -194,7 +192,7 @@ impl Chip8 {
     }
 
     fn add_vx_vy(&mut self, i: usize, j: usize) {
-        let (res,  carry) = self.v[i].overflowing_add(self.v[j]);
+        let (res, carry) = self.v[i].overflowing_add(self.v[j]);
         self.v[i] = res;
         self.v[0xF] = carry as u8;
     }
@@ -241,21 +239,21 @@ impl Chip8 {
     fn drw(&mut self, i: usize, j: usize, n: usize) {
         self.need_refresh = true;
 
-        let x = (self.v[i] as usize) % 64;  // X坐标（列）
-        let y = (self.v[j] as usize) % 32;  // Y坐标（行）
-        
-        self.v[0xF] = 0;  // 初始化VF为0
-        
+        let x = (self.v[i] as usize) % 64; // X坐标（列）
+        let y = (self.v[j] as usize) % 32; // Y坐标（行）
+
+        self.v[0xF] = 0; // 初始化VF为0
+
         // 读取n字节的精灵数据
         for row in 0..n {
             let sprite_byte = self.mem[self.i as usize + row];
-            let screen_y = (y + row) % 32;  // 当前行的Y坐标
-            
+            let screen_y = (y + row) % 32; // 当前行的Y坐标
+
             // 处理每字节的8个像素（从高位到低位）
             for col in 0..8 {
                 let sprite_pixel = (sprite_byte >> (7 - col)) & 1;
-                let screen_x = (x + col) % 64;  // 当前列的X坐标
-                
+                let screen_x = (x + col) % 64; // 当前列的X坐标
+
                 // 只在精灵像素为1时处理
                 if sprite_pixel == 1 {
                     // 检查碰撞：如果屏幕上已有像素，XOR会擦除它
@@ -313,13 +311,13 @@ impl Chip8 {
             self.mem[self.i as usize + offset] = self.v[offset];
         }
     }
-    
+
     fn ld_vx_ii(&mut self, x: usize) {
         for idx in 0..=x {
             self.v[idx] = self.mem[self.i as usize + idx];
         }
     }
-    
+
     pub fn framebuffer(&self) -> &[[bool; 64]; 32] {
         &self.framebuffer
     }
@@ -433,11 +431,11 @@ impl Chip8 {
     //         self.need_refresh = false;
     //     }
     // }
-    
+
     pub fn load_rom(&mut self, path: &str) {
         let rom = std::fs::read(path)
             .unwrap_or_else(|e| panic!("failed to read ROM at {}: {}", path, e));
-        
+
         const ROM_START: usize = 0x200;
         if ROM_START + rom.len() > self.mem.len() {
             panic!("ROM size exceeds memory capacity!");
@@ -452,7 +450,7 @@ mod tests {
 
     #[test]
     fn test_new_initialization() {
-        let c = Chip8::new();
+        let c = Chip8VM::new();
         assert_eq!(c.pc, 0x200);
         assert_eq!(c.sp, 0);
         assert_eq!(c.i, 0);
@@ -465,14 +463,14 @@ mod tests {
 
     #[test]
     fn test_ld_vx_byte() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.ld_vx_byte(3, 0x42);
         assert_eq!(c.v[3], 0x42);
     }
 
     #[test]
     fn test_ld_vx_vy() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[5] = 0x99;
         c.ld_vx_vy(2, 5);
         assert_eq!(c.v[2], 0x99);
@@ -480,14 +478,14 @@ mod tests {
 
     #[test]
     fn test_ld_i_addr() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.ld_i_addr(0x300);
         assert_eq!(c.i, 0x300);
     }
 
     #[test]
     fn test_add_vx_byte() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[1] = 0x10;
         c.add_vx_byte(1, 0x05);
         assert_eq!(c.v[1], 0x15);
@@ -495,7 +493,7 @@ mod tests {
 
     #[test]
     fn test_add_vx_vy_no_overflow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[3] = 0x50;
         c.v[4] = 0x30;
         c.add_vx_vy(3, 4);
@@ -505,7 +503,7 @@ mod tests {
 
     #[test]
     fn test_add_vx_vy_overflow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[5] = 0xFE;
         c.v[6] = 0x10;
         c.add_vx_vy(5, 6);
@@ -515,7 +513,7 @@ mod tests {
 
     #[test]
     fn test_or() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[7] = 0xF0;
         c.v[8] = 0x0F;
         c.or(7, 8);
@@ -524,7 +522,7 @@ mod tests {
 
     #[test]
     fn test_and() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[9] = 0xF3;
         c.v[10] = 0x0F;
         c.and(9, 10);
@@ -533,7 +531,7 @@ mod tests {
 
     #[test]
     fn test_xor() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[11] = 0xAA;
         c.v[12] = 0x55;
         c.xor(11, 12);
@@ -542,7 +540,7 @@ mod tests {
 
     #[test]
     fn test_sub_no_borrow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[1] = 0x20;
         c.v[2] = 0x10;
         c.sub(1, 2);
@@ -552,7 +550,7 @@ mod tests {
 
     #[test]
     fn test_sub_with_borrow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[3] = 0x10;
         c.v[4] = 0x20;
         c.sub(3, 4);
@@ -562,7 +560,7 @@ mod tests {
 
     #[test]
     fn test_subn_no_borrow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[5] = 0x10;
         c.v[6] = 0x30;
         c.subn(5, 6);
@@ -572,7 +570,7 @@ mod tests {
 
     #[test]
     fn test_subn_with_borrow() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[7] = 0x30;
         c.v[8] = 0x10;
         c.subn(7, 8);
@@ -582,7 +580,7 @@ mod tests {
 
     #[test]
     fn test_shr() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[9] = 0b10101010;
         c.shr(9);
         assert_eq!(c.v[9], 0b01010101);
@@ -591,7 +589,7 @@ mod tests {
 
     #[test]
     fn test_shr_lsb_set() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[10] = 0b10101011;
         c.shr(10);
         assert_eq!(c.v[10], 0b01010101);
@@ -600,7 +598,7 @@ mod tests {
 
     #[test]
     fn test_shl() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[11] = 0b01010101;
         c.shl(11);
         assert_eq!(c.v[11], 0b10101010);
@@ -609,7 +607,7 @@ mod tests {
 
     #[test]
     fn test_shl_msb_set() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[12] = 0b10101010;
         c.shl(12);
         assert_eq!(c.v[12], 0b01010100);
@@ -618,7 +616,7 @@ mod tests {
 
     #[test]
     fn test_se_vx_byte_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[1] = 0x42;
         c.se_vx_byte(1, 0x42);
@@ -627,7 +625,7 @@ mod tests {
 
     #[test]
     fn test_se_vx_byte_not_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[2] = 0x42;
         c.se_vx_byte(2, 0x43);
@@ -636,7 +634,7 @@ mod tests {
 
     #[test]
     fn test_sne_vx_byte_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[3] = 0x42;
         c.sne_vx_byte(3, 0x42);
@@ -645,7 +643,7 @@ mod tests {
 
     #[test]
     fn test_sne_vx_byte_not_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[4] = 0x42;
         c.sne_vx_byte(4, 0x43);
@@ -654,7 +652,7 @@ mod tests {
 
     #[test]
     fn test_se_vx_vy_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[5] = 0x55;
         c.v[6] = 0x55;
@@ -664,7 +662,7 @@ mod tests {
 
     #[test]
     fn test_sne_vx_vy_not_equal() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x200;
         c.v[7] = 0x55;
         c.v[8] = 0x66;
@@ -674,20 +672,20 @@ mod tests {
 
     #[test]
     fn test_jp() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.jp(0x345);
         assert_eq!(c.pc, 0x345);
     }
 
     #[test]
     fn test_call_and_ret() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.pc = 0x300;
         c.call(0x400);
         assert_eq!(c.stack[0], 0x300);
         assert_eq!(c.sp, 1);
         assert_eq!(c.pc, 0x400);
-        
+
         c.ret();
         assert_eq!(c.pc, 0x300);
         assert_eq!(c.sp, 0);
@@ -695,7 +693,7 @@ mod tests {
 
     #[test]
     fn test_ld_b_vx() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 123;
         c.i = 0x300;
         c.ld_b_vx(0);
@@ -706,18 +704,18 @@ mod tests {
 
     #[test]
     fn test_ld_ii_vx_and_ld_vx_ii() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.i = 0x300;
-        
+
         for idx in 0..=7usize {
             c.v[idx] = (idx * 11) as u8;
         }
         c.ld_ii_vx(7);
-        
+
         for idx in 0..16usize {
             c.v[idx] = 0;
         }
-        
+
         c.ld_vx_ii(7);
         for idx in 0..=7usize {
             assert_eq!(c.v[idx], (idx * 11) as u8);
@@ -726,11 +724,11 @@ mod tests {
 
     #[test]
     fn test_ld_dt_vx_and_ld_vx_dt() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0x42;
         c.ld_dt_vx(0);
         assert_eq!(c.dt, 0x42);
-        
+
         c.v[1] = 0x00;
         c.ld_vx_dt(1);
         assert_eq!(c.v[1], 0x42);
@@ -738,7 +736,7 @@ mod tests {
 
     #[test]
     fn test_ld_st_vx() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[2] = 0x55;
         c.ld_st_vx(2);
         assert_eq!(c.st, 0x55);
@@ -746,7 +744,7 @@ mod tests {
 
     #[test]
     fn test_add_i_vx() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.i = 0x100;
         c.v[3] = 0x50;
         c.add_i_vx(3);
@@ -755,7 +753,7 @@ mod tests {
 
     #[test]
     fn test_jp_v0_addr() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0x10;
         c.jp_v0_addr(0x300);
         assert_eq!(c.pc, 0x310);
@@ -763,7 +761,7 @@ mod tests {
 
     #[test]
     fn test_rnd() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.rnd(0, 0xFF);
         // just verify it doesn't panic and sets v[0]
         let _val = c.v[0];
@@ -771,23 +769,23 @@ mod tests {
 
     #[test]
     fn test_rnd_mask() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.rnd(1, 0x0F);
         assert!(c.v[1] <= 0x0F);
     }
 
     #[test]
     fn test_drw_simple_draw() {
-        let mut c = Chip8::new();
-        c.v[0] = 0;  // X坐标
-        c.v[1] = 0;  // Y坐标
-        
+        let mut c = Chip8VM::new();
+        c.v[0] = 0; // X坐标
+        c.v[1] = 0; // Y坐标
+
         // 设置精灵：一行8个像素全亮
         c.i = 0x300;
         c.mem[0x300] = 0xFF;
-        
+
         c.drw(0, 1, 1);
-        
+
         // 第0行的8个像素应该全为true
         for col in 0..8 {
             assert!(c.framebuffer[0][col], "Pixel at [0][{}] should be lit", col);
@@ -799,43 +797,43 @@ mod tests {
 
     #[test]
     fn test_drw_collision_detection() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0;
         c.v[1] = 0;
-        
+
         // 第一次绘制
         c.i = 0x300;
-        c.mem[0x300] = 0x80;  // 10000000
+        c.mem[0x300] = 0x80; // 10000000
         c.drw(0, 1, 1);
-        
+
         assert_eq!(c.v[0xF], 0, "First draw should have no collision");
         assert!(c.framebuffer[0][0], "Pixel [0][0] should be lit");
-        
+
         // 第二次绘制相同的精灵（XOR会擦除）
         c.drw(0, 1, 1);
-        
+
         assert_eq!(c.v[0xF], 1, "Second draw should detect collision");
         assert!(!c.framebuffer[0][0], "Pixel [0][0] should be erased");
     }
 
     #[test]
     fn test_drw_multi_row() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0;
         c.v[1] = 0;
-        
+
         // 绘制2行精灵
         c.i = 0x300;
-        c.mem[0x300] = 0xFF;  // 行0：11111111
-        c.mem[0x301] = 0xF0;  // 行1：11110000
-        
+        c.mem[0x300] = 0xFF; // 行0：11111111
+        c.mem[0x301] = 0xF0; // 行1：11110000
+
         c.drw(0, 1, 2);
-        
+
         // 检查行0
         for col in 0..8 {
             assert!(c.framebuffer[0][col]);
         }
-        
+
         // 检查行1
         for col in 0..4 {
             assert!(c.framebuffer[1][col]);
@@ -843,41 +841,44 @@ mod tests {
         for col in 4..8 {
             assert!(!c.framebuffer[1][col]);
         }
-        
+
         assert_eq!(c.v[0xF], 0);
     }
 
     #[test]
     fn test_drw_bit_pattern() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0;
         c.v[1] = 0;
-        
+
         // 交替模式：10101010
         c.i = 0x300;
         c.mem[0x300] = 0xAA;
-        
+
         c.drw(0, 1, 1);
-        
+
         // 偶数列(0,2,4,6)应该亮，奇数列(1,3,5,7)应该灭
         for col in 0..8 {
             let expected = (col % 2) == 0;
-            assert_eq!(c.framebuffer[0][col], expected,
-                "Column {} should be {}", col, expected);
+            assert_eq!(
+                c.framebuffer[0][col], expected,
+                "Column {} should be {}",
+                col, expected
+            );
         }
     }
 
     #[test]
     fn test_drw_x_wrap() {
-        let mut c = Chip8::new();
-        c.v[0] = 62;  // X接近右边界（64-2）
+        let mut c = Chip8VM::new();
+        c.v[0] = 62; // X接近右边界（64-2）
         c.v[1] = 0;
-        
+
         c.i = 0x300;
-        c.mem[0x300] = 0xFF;  // 8个像素
-        
+        c.mem[0x300] = 0xFF; // 8个像素
+
         c.drw(0, 1, 1);
-        
+
         // X=62,63应该亮，然后环绕到X=0,1应该亮
         assert!(c.framebuffer[0][62]);
         assert!(c.framebuffer[0][63]);
@@ -887,16 +888,16 @@ mod tests {
 
     #[test]
     fn test_drw_y_wrap() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0;
-        c.v[1] = 31;  // Y在最后一行
-        
+        c.v[1] = 31; // Y在最后一行
+
         c.i = 0x300;
-        c.mem[0x300] = 0xFF;  // 第0行
-        c.mem[0x301] = 0xFF;  // 第1行
-        
+        c.mem[0x300] = 0xFF; // 第0行
+        c.mem[0x301] = 0xFF; // 第1行
+
         c.drw(0, 1, 2);
-        
+
         // 第一行应该在y=31，第二行应该在y=0（环绕）
         for col in 0..8 {
             assert!(c.framebuffer[31][col]);
@@ -906,15 +907,15 @@ mod tests {
 
     #[test]
     fn test_drw_offset_position() {
-        let mut c = Chip8::new();
-        c.v[0] = 10;  // X = 10
-        c.v[1] = 5;   // Y = 5
-        
+        let mut c = Chip8VM::new();
+        c.v[0] = 10; // X = 10
+        c.v[1] = 5; // Y = 5
+
         c.i = 0x300;
-        c.mem[0x300] = 0x80;  // 10000000 - 只有第一个像素
-        
+        c.mem[0x300] = 0x80; // 10000000 - 只有第一个像素
+
         c.drw(0, 1, 1);
-        
+
         // 只有[5][10]应该亮
         for y in 0..32 {
             for x in 0..64 {
@@ -929,27 +930,27 @@ mod tests {
 
     #[test]
     fn test_drw_partial_collision() {
-        let mut c = Chip8::new();
+        let mut c = Chip8VM::new();
         c.v[0] = 0;
         c.v[1] = 0;
-        
+
         // 先绘制第一个图案
         c.i = 0x300;
-        c.mem[0x300] = 0xF0;  // 11110000
+        c.mem[0x300] = 0xF0; // 11110000
         c.drw(0, 1, 1);
         assert_eq!(c.v[0xF], 0);
-        
+
         // 绘制重叠的图案
-        c.mem[0x300] = 0x0F;  // 00001111（与前一个部分重叠）
+        c.mem[0x300] = 0x0F; // 00001111（与前一个部分重叠）
         c.drw(0, 1, 1);
-        
+
         // VF应该为0（只有不重叠的像素被点亮）
         assert_eq!(c.v[0xF], 0);
-        
+
         // 绘制完全重叠的图案
-        c.mem[0x300] = 0xF0;  // 11110000（与第一个相同）
+        c.mem[0x300] = 0xF0; // 11110000（与第一个相同）
         c.drw(0, 1, 1);
-        
+
         // VF应该为1（前4个像素被擦除）
         assert_eq!(c.v[0xF], 1);
     }
