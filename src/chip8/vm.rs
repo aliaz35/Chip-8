@@ -319,8 +319,12 @@ impl Chip8 {
             self.v[idx] = self.mem[self.i as usize + idx];
         }
     }
+    
+    pub fn framebuffer(&self) -> &[[bool; 64]; 32] {
+        &self.framebuffer
+    }
 
-    fn step(&mut self) -> () {
+    pub fn step(&mut self) -> () {
         let opcode = (self.mem[self.pc] as u16) << 8 | self.mem[self.pc + 1] as u16; // read u16 word
         self.pc += 2;
 
@@ -431,7 +435,8 @@ impl Chip8 {
     // }
     
     pub fn load_rom(&mut self, path: &str) {
-        let rom = std::fs::read(path).expect("failed to read ROM at {path}");
+        let rom = std::fs::read(path)
+            .unwrap_or_else(|e| panic!("failed to read ROM at {}: {}", path, e));
         
         const ROM_START: usize = 0x200;
         if ROM_START + rom.len() > self.mem.len() {

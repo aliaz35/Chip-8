@@ -1,5 +1,5 @@
 use super::Chip8Adapter;
-use minifb::{Window, WindowOptions};
+use minifb::{Window, WindowOptions, Key};
 
 pub struct MinifbAdapter {
     window: Window,
@@ -38,10 +38,6 @@ impl MinifbAdapter {
         }
     }
     
-    pub fn is_open(&self) -> bool {
-        self.window.is_open()
-    }
-    
     fn scale_from_fb(&mut self, framebuffer: &[[bool; 64]; 32]) {
         for y in 0..32usize {
             for x in 0..64usize {
@@ -69,6 +65,10 @@ impl Chip8Adapter for MinifbAdapter {
     fn refresh(&mut self, framebuffer: &[[bool; 64]; 32]) {
         self.scale_from_fb(framebuffer);
         self.present();
+    }
+    
+    fn should_quit(&self) -> bool {
+        !self.window.is_open() || self.window.is_key_down(Key::Escape)
     }
 }
 
