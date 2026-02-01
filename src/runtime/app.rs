@@ -21,6 +21,7 @@ impl Chip8App {
 
     pub fn run(&mut self) {
         while !self.adapter.should_quit() {
+            self.vm.update_keybuffer(self.adapter.get_keys_pressed());
             for _ in 0..CYCLES_PER_FRAME {
                 self.vm.step();
             }
