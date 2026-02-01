@@ -1,6 +1,12 @@
 use super::Chip8Adapter;
 use minifb::{Window, WindowOptions, Key};
 
+const KEY_MAP: [Key; 16] = [
+    Key::X, Key::Key1, Key::Key2, Key::Key3,
+    Key::Q, Key::W, Key::E, Key::A,
+    Key::S, Key::D, Key::Z, Key::C,
+    Key::Key4, Key::R, Key::F, Key::V,
+];
 pub struct MinifbAdapter {
     window: Window,
     scale: usize,
@@ -69,6 +75,20 @@ impl Chip8Adapter for MinifbAdapter {
     
     fn should_quit(&self) -> bool {
         !self.window.is_open() || self.window.is_key_down(Key::Escape)
+    }
+    
+    fn get_keys_pressed(&self) -> Vec<u8> {
+        self.window.get_keys_pressed(minifb::KeyRepeat::No)
+            .iter()
+            .filter_map(|&key| {
+                for i in 0..KEY_MAP.len() {
+                    if KEY_MAP[i] == key {
+                        return Some(i as u8);
+                    }
+                }
+                None
+            })
+            .collect()
     }
 }
 
