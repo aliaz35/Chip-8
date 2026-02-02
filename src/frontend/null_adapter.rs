@@ -14,4 +14,5 @@ impl Chip8Adapter for NullAdapter {
         [false; 16]
     }
     fn pump_events(&mut self) {}
+    fn set_beep(&mut self, _should_beep: bool) {}
 }

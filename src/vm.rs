@@ -465,4 +465,8 @@ impl Chip8VM {
             self.st -= 1;
         }
     }
+
+    pub fn should_beep(&self) -> bool {
+        self.st > 0
+    }
 }
