@@ -268,13 +268,13 @@ impl Chip8VM {
     }
 
     fn skp(&mut self, i: usize) {
-        if self.keybuffer[self.v[i] as usize] {
+        if self.v[i] < 16 &&self.keybuffer[self.v[i] as usize] {
             self.pc += 2
         }
     }
 
     fn sknp(&mut self, i: usize) {
-        if !self.keybuffer[self.v[i] as usize] {
+        if self.v[i] >= 16 || !self.keybuffer[self.v[i] as usize] {
             self.pc += 2
         }
     }
@@ -456,7 +456,10 @@ impl Chip8VM {
     pub fn update_keybuffer(&mut self, keys_pressed: Vec<u8>) {
         self.keybuffer.fill(false);
         for &i in keys_pressed.iter() {
-            self.keybuffer[i as usize] = true;
+            let key_idx = i as usize;
+            if key_idx < 16 {
+                self.keybuffer[key_idx] = true;
+            }
         }
     }
 }
