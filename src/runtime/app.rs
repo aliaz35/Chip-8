@@ -35,6 +35,7 @@ impl Chip8App {
             cpu_compensate += compensate;
             frame_compensate += compensate;
 
+            self.adapter.pump_events();
             self.vm.update_keybuffer(self.adapter.get_keys_pressed());
 
             while cpu_compensate >= CPU_PERIOD {

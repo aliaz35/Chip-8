@@ -90,6 +90,10 @@ impl Chip8Adapter for MinifbAdapter {
             })
             .collect()
     }
+    
+    fn pump_events(&mut self) {
+        self.window.update();
+    }
 }
 
 #[cfg(test)]
