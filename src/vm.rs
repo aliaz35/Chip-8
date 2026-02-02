@@ -453,13 +453,16 @@ impl Chip8VM {
         self.mem[ROM_START..ROM_START + rom.len()].copy_from_slice(&rom);
     }
 
-    pub fn update_keybuffer(&mut self, keys_pressed: Vec<u8>) {
-        self.keybuffer.fill(false);
-        for &i in keys_pressed.iter() {
-            let key_idx = i as usize;
-            if key_idx < 16 {
-                self.keybuffer[key_idx] = true;
-            }
+    pub fn update_keybuffer(&mut self, keys_down: [bool; 16]) {
+        self.keybuffer = keys_down;
+    }
+
+    pub fn tick_timers(&mut self) {
+        if self.dt > 0 {
+            self.dt -= 1;
+        }
+        if self.st > 0 {
+            self.st -= 1;
         }
     }
 }

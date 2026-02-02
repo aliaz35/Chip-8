@@ -62,7 +62,6 @@ impl MinifbAdapter {
         self.window
             .update_with_buffer(&self.fb, self.width, self.height)
             .expect("failed to present window with minifb frontend");
-        self.window.update();
     }
     
 }
@@ -77,18 +76,15 @@ impl Chip8Adapter for MinifbAdapter {
         !self.window.is_open() || self.window.is_key_down(Key::Escape)
     }
     
-    fn get_keys_pressed(&self) -> Vec<u8> {
-        self.window.get_keys_pressed(minifb::KeyRepeat::No)
-            .iter()
-            .filter_map(|&key| {
-                for i in 0..KEY_MAP.len() {
-                    if KEY_MAP[i] == key {
-                        return Some(i as u8);
-                    }
-                }
-                None
-            })
-            .collect()
+    fn keys_down(&self) -> [bool; 16] {
+        let mut ret = [false; 16];
+        for (i, &key) in KEY_MAP.iter().enumerate() {
+            if self.window.is_key_down(key) {
+                ret[i] = true;
+            }
+        }
+        
+        ret
     }
     
     fn pump_events(&mut self) {

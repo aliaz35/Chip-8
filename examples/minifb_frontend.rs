@@ -2,6 +2,6 @@ use chip8::runtime::Chip8App;
 
 fn main() {
     let mut app = Chip8App::with_minifb(10);
-    app.load_rom("games/UFO");
+    app.load_rom("games/TANK");
     app.run();
 }

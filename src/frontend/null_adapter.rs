@@ -10,8 +10,8 @@ impl Chip8Adapter for NullAdapter {
     fn should_quit(&self) -> bool {
         false
     }
-    fn get_keys_pressed(&self) -> Vec<u8> {
-        Vec::new()
+    fn keys_down(&self) -> [bool; 16] {
+        [false; 16]
     }
     fn pump_events(&mut self) {}
 }
