@@ -66,6 +66,7 @@ impl Parser {
     }
 }
 
+
 pub struct Chip8VM {
     mem: [u8; 4096],
     v: [u8; 16],
@@ -100,7 +101,7 @@ impl Chip8VM {
             keybuffer: [false; 16],
         }
     }
-
+    
     // pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
     //     let mut mem = [0; 4096];
     //     mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
@@ -144,6 +145,7 @@ impl Chip8VM {
     }
 
     fn call(&mut self, addr: usize) {
+
         if self.sp >= self.stack.len() {
             panic!("stack overflow!");
         }
@@ -193,7 +195,7 @@ impl Chip8VM {
     }
 
     fn add_vx_vy(&mut self, i: usize, j: usize) {
-        let (res, carry) = self.v[i].overflowing_add(self.v[j]);
+        let (res,  carry) = self.v[i].overflowing_add(self.v[j]);
         self.v[i] = res;
         self.v[0xF] = carry as u8;
     }
@@ -239,21 +241,21 @@ impl Chip8VM {
 
     fn drw(&mut self, i: usize, j: usize, n: usize) {
 
-        let x = (self.v[i] as usize) % 64; // X坐标（列）
-        let y = (self.v[j] as usize) % 32; // Y坐标（行）
-
-        self.v[0xF] = 0; // 初始化VF为0
-
+        let x = (self.v[i] as usize) % 64;  // X坐标（列）
+        let y = (self.v[j] as usize) % 32;  // Y坐标（行）
+        
+        self.v[0xF] = 0;  // 初始化VF为0
+        
         // 读取n字节的精灵数据
         for row in 0..n {
             let sprite_byte = self.mem[self.i as usize + row];
-            let screen_y = (y + row) % 32; // 当前行的Y坐标
-
+            let screen_y = (y + row) % 32;  // 当前行的Y坐标
+            
             // 处理每字节的8个像素（从高位到低位）
             for col in 0..8 {
                 let sprite_pixel = (sprite_byte >> (7 - col)) & 1;
-                let screen_x = (x + col) % 64; // 当前列的X坐标
-
+                let screen_x = (x + col) % 64;  // 当前列的X坐标
+                
                 // 只在精灵像素为1时处理
                 if sprite_pixel == 1 {
                     // 检查碰撞：如果屏幕上已有像素，XOR会擦除它
@@ -321,15 +323,11 @@ impl Chip8VM {
             self.mem[self.i as usize + offset] = self.v[offset];
         }
     }
-
+    
     fn ld_vx_ii(&mut self, x: usize) {
         for idx in 0..=x {
             self.v[idx] = self.mem[self.i as usize + idx];
         }
-    }
-
-    pub fn framebuffer(&self) -> &[[bool; 64]; 32] {
-        &self.framebuffer
     }
 
     pub fn step(&mut self) -> () {
@@ -441,11 +439,10 @@ impl Chip8VM {
     //         self.need_refresh = false;
     //     }
     // }
-
+    
     pub fn load_rom(&mut self, path: &str) {
-        let rom = std::fs::read(path)
-            .unwrap_or_else(|e| panic!("failed to read ROM at {}: {}", path, e));
-
+        let rom = std::fs::read(path).expect("failed to read ROM at {path}");
+        
         const ROM_START: usize = 0x200;
         if ROM_START + rom.len() > self.mem.len() {
             panic!("ROM size exceeds memory capacity!");
@@ -465,8 +462,11 @@ impl Chip8VM {
             self.st -= 1;
         }
     }
-
     pub fn should_beep(&self) -> bool {
         self.st > 0
+    }
+
+    pub fn framebuffer(&self) -> &[[bool; 64]; 32] {
+        &self.framebuffer
     }
 }

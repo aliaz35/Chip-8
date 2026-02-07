@@ -75,10 +75,6 @@ impl MinifbAdapter {
         }
     }
     
-    pub fn is_open(&self) -> bool {
-        self.window.is_open()
-    }
-    
     fn scale_from_fb(&mut self, framebuffer: &[[bool; 64]; 32]) {
         for y in 0..32usize {
             for x in 0..64usize {
