@@ -44,15 +44,6 @@ impl MinifbAdapter {
         window.set_target_fps(60);
 
         // rodio setup
-        
-        // let (_stream, handle) = OutputStream::try_default()
-        //     .expect("failed to open audio device");
-
-        // let sink = Sink::try_new(&handle)
-        //     .expect("failed to create audio sink");
-        // let source = SineWave::new(440.)
-        //     .amplify(0.2)
-        //     .repeat_infinite();
         let stream_handle = OutputStreamBuilder::open_default_stream()
             .expect("failed to op default audio stream");
         let sink = Sink::connect_new(&stream_handle.mixer());

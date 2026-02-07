@@ -102,25 +102,6 @@ impl Chip8VM {
         }
     }
     
-    // pub fn with_display(display: Box<dyn Chip8Display>) -> Self {
-    //     let mut mem = [0; 4096];
-    //     mem[FONTSET_START..FONTSET_START + FONTSET.len()].copy_from_slice(&FONTSET);
-    //     Self {
-    //         mem: mem,
-    //         v: [0; 16],
-    //         i: 0,
-    //         pc: 0x200,
-    //         sp: 0,
-    //         stack: [0; 16],
-    //         framebuffer: [[false; 64]; 32],
-    //         need_refresh: false,
-    //         rng: StdRng::from_entropy(),
-    //         dt: 0,
-    //         st: 0,
-    //         display: display,
-    //     }
-    // }
-
     #[allow(deprecated)]
     fn sys(&mut self, _addr: u16) {}
 
@@ -241,28 +222,23 @@ impl Chip8VM {
 
     fn drw(&mut self, i: usize, j: usize, n: usize) {
 
-        let x = (self.v[i] as usize) % 64;  // X坐标（列）
-        let y = (self.v[j] as usize) % 32;  // Y坐标（行）
+        let x = (self.v[i] as usize) % 64; 
+        let y = (self.v[j] as usize) % 32; 
         
-        self.v[0xF] = 0;  // 初始化VF为0
+        self.v[0xF] = 0;
         
-        // 读取n字节的精灵数据
         for row in 0..n {
             let sprite_byte = self.mem[self.i as usize + row];
-            let screen_y = (y + row) % 32;  // 当前行的Y坐标
+            let screen_y = (y + row) % 32;  
             
-            // 处理每字节的8个像素（从高位到低位）
             for col in 0..8 {
                 let sprite_pixel = (sprite_byte >> (7 - col)) & 1;
-                let screen_x = (x + col) % 64;  // 当前列的X坐标
+                let screen_x = (x + col) % 64;  
                 
-                // 只在精灵像素为1时处理
                 if sprite_pixel == 1 {
-                    // 检查碰撞：如果屏幕上已有像素，XOR会擦除它
                     if self.framebuffer[screen_y][screen_x] {
                         self.v[0xF] = 1;
                     }
-                    // XOR操作：翻转像素
                     self.framebuffer[screen_y][screen_x] ^= true;
                 }
             }
