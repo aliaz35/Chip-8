@@ -382,9 +382,6 @@ impl Chip8VM {
                 }
             }
             0x9 => {
-                if opcode & 0xF == 0 {
-                    panic!("unspecified opcode {opcode}!");
-                }
                 let (x, y) = parser.xy();
                 self.sne_vx_vy(x, y)
             }
