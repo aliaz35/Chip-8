@@ -436,10 +436,11 @@ impl Chip8VM {
     //         self.need_refresh = false;
     //     }
     // }
-    
-    pub fn load_rom(&mut self, path: &str) {
-        let rom = std::fs::read(path).expect("failed to read ROM at {path}");
-        
+
+    pub fn load_rom(&mut self, path: &String) {
+        let rom = std::fs::read(path)
+            .unwrap_or_else(|e| panic!("failed to read ROM at {}: {}", path, e));
+
         const ROM_START: usize = 0x200;
         if ROM_START + rom.len() > self.mem.len() {
             panic!("ROM size exceeds memory capacity!");
