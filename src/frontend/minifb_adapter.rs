@@ -1,6 +1,12 @@
 use super::Chip8Adapter;
-use minifb::{Window, WindowOptions};
+use minifb::{Window, WindowOptions, Key};
 
+const KEY_MAP: [Key; 16] = [
+    Key::X, Key::Key1, Key::Key2, Key::Key3,
+    Key::Q, Key::W, Key::E, Key::A,
+    Key::S, Key::D, Key::Z, Key::C,
+    Key::Key4, Key::R, Key::F, Key::V,
+];
 pub struct MinifbAdapter {
     window: Window,
     scale: usize,
@@ -60,7 +66,6 @@ impl MinifbAdapter {
         self.window
             .update_with_buffer(&self.fb, self.width, self.height)
             .expect("failed to present window with minifb frontend");
-        self.window.update();
     }
     
 }
@@ -69,6 +74,25 @@ impl Chip8Adapter for MinifbAdapter {
     fn refresh(&mut self, framebuffer: &[[bool; 64]; 32]) {
         self.scale_from_fb(framebuffer);
         self.present();
+    }
+    
+    fn should_quit(&self) -> bool {
+        !self.window.is_open() || self.window.is_key_down(Key::Escape)
+    }
+    
+    fn keys_down(&self) -> [bool; 16] {
+        let mut ret = [false; 16];
+        for (i, &key) in KEY_MAP.iter().enumerate() {
+            if self.window.is_key_down(key) {
+                ret[i] = true;
+            }
+        }
+        
+        ret
+    }
+    
+    fn pump_events(&mut self) {
+        self.window.update();
     }
 }
 

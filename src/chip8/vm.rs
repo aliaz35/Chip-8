@@ -74,11 +74,18 @@ pub struct Chip8 {
     pc: usize,
     sp: usize, // point to the next empty slot
     stack: [u16; 16],
-    framebuffer: [[bool; 64]; 32],
-    need_refresh: bool,
     rng: StdRng,
+<<<<<<< HEAD:src/chip8/vm.rs
     dt: u8,    // delay timer
     st: u8,    // sound timer
+=======
+    dt: u8, // delay timer
+    st: u8, // sound timer
+    
+    // VM state
+    framebuffer: [[bool; 64]; 32],
+    keybuffer: [bool; 16],
+>>>>>>> d265b38 (feat(input): implement CHIP-8 keypad and event loop):src/vm.rs
 }
 
 impl Chip8 {
@@ -92,11 +99,11 @@ impl Chip8 {
             pc: 0x200,
             sp: 0,
             stack: [0; 16],
-            framebuffer: [[false; 64]; 32],
-            need_refresh: false,
             rng: StdRng::from_entropy(),
             dt: 0,
             st: 0,
+            framebuffer: [[false; 64]; 32],
+            keybuffer: [false; 16],
         }
     }
     
@@ -123,7 +130,6 @@ impl Chip8 {
     fn sys(&mut self, _addr: u16) {}
 
     fn cls(&mut self) {
-        self.need_refresh = true;
         self.framebuffer.fill([false; 64]);
     }
 
@@ -239,7 +245,6 @@ impl Chip8 {
     }
 
     fn drw(&mut self, i: usize, j: usize, n: usize) {
-        self.need_refresh = true;
 
         let x = (self.v[i] as usize) % 64;  // X坐标（列）
         let y = (self.v[j] as usize) % 32;  // Y坐标（行）
@@ -270,19 +275,29 @@ impl Chip8 {
     }
 
     fn skp(&mut self, i: usize) {
-        todo!("SKP unimplemented!")
+        if self.keybuffer[self.v[i] as usize] {
+            self.pc += 2
+        }
     }
 
     fn sknp(&mut self, i: usize) {
-        todo!("SKNP unimplemented!")
+        if !self.keybuffer[self.v[i] as usize] {
+            self.pc += 2
+        }
     }
 
     fn ld_vx_dt(&mut self, i: usize) {
         self.v[i] = self.dt;
     }
 
-    fn ld_vx_k(&mut self, i: usize) {
-        todo!("LD VX,K unimplemented!");
+    fn ld_vx_k(&mut self, x: usize) {
+        for (i, &is_pressed) in self.keybuffer.iter().enumerate() {
+            if is_pressed {
+                self.v[x] = i as u8;
+                return;
+            }
+        }
+        self.pc -= 2;
     }
 
     fn ld_dt_vx(&mut self, i: usize) {
@@ -439,12 +454,12 @@ impl Chip8 {
         }
         self.mem[ROM_START..ROM_START + rom.len()].copy_from_slice(&rom);
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    pub fn update_keybuffer(&mut self, keys_down: [bool; 16]) {
+        self.keybuffer = keys_down;
+    }
 
+<<<<<<< HEAD:src/chip8/vm.rs
     #[test]
     fn test_new_initialization() {
         let c = Chip8::new();
@@ -949,3 +964,14 @@ mod tests {
         assert_eq!(c.v[0xF], 1);
     }
 }
+=======
+    pub fn tick_timers(&mut self) {
+        if self.dt > 0 {
+            self.dt -= 1;
+        }
+        if self.st > 0 {
+            self.st -= 1;
+        }
+    }
+}
+>>>>>>> d265b38 (feat(input): implement CHIP-8 keypad and event loop):src/vm.rs
