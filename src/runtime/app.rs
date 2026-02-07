@@ -46,6 +46,7 @@ impl Chip8App {
             self.adapter.refresh(self.vm.framebuffer());
             while frame_acc >= FRAME_PERIOD {
                 self.vm.tick_timers();
+                self.adapter.set_beep(self.vm.should_beep());
                 frame_acc -= FRAME_PERIOD;
             }
         }
