@@ -19,7 +19,7 @@ impl Chip8App {
         }
     }
     
-    pub fn load_rom(&mut self, path: &str) {
+    pub fn load_rom(&mut self, path: &String) {
         self.vm.load_rom(path);
     }
 

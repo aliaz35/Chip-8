@@ -439,7 +439,7 @@ impl Chip8VM {
     //     }
     // }
 
-    pub fn load_rom(&mut self, path: &str) {
+    pub fn load_rom(&mut self, path: &String) {
         let rom = std::fs::read(path)
             .unwrap_or_else(|e| panic!("failed to read ROM at {}: {}", path, e));
 
